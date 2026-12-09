@@ -1718,13 +1718,12 @@ pub fn gen_xml_timing(objects: &[SlideObject]) -> String {
         // delays via the leader's cumulative_delay_ms instead.
         //
         // The onBegin cond pointing at mainSeq (cTn id=2) is what fires the
-        // step automatically:
-        //  - Auto steps: required (the cascade has no preceding click trigger).
-        //  - Multi-effect Click steps: emitted to match PowerPoint's hand-
-        //    authored behaviour for chained click cascades (timing.pptx).
-        //  - Single-effect Click steps: omitted, so the step truly waits for
-        //    a user click before firing.
-        let needs_begin_cond = step.kind == StepKind::Auto || step.items.len() > 1;
+        // step automatically, so it belongs on Auto steps only (the first step
+        // when its leader is WithPrevious/AfterPrevious, as in timing.pptx).
+        // A Click step must wait for its click however many effects it chains:
+        // with onBegin, a clickEffect leader plus a withEffect/afterEffect
+        // follower fired the whole step on slide enter, with no click.
+        let needs_begin_cond = step.kind == StepKind::Auto;
         let begin_cond = if needs_begin_cond {
             "<p:cond evt=\"onBegin\" delay=\"0\"><p:tn val=\"2\"/></p:cond>"
         } else {

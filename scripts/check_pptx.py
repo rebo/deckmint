@@ -217,6 +217,33 @@ def check_animation_xml(zf, xml_path):
                           'For left-arrow animation rewind, chain effects under one '
                           '<p:par> with shared grpId rather than setting prevAc.')
 
+    # 5c. A click-led step must not carry <p:cond evt="onBegin"><p:tn val="2"/></p:cond>.
+    # That cond starts the step when the slide begins, so a clickEffect leader with a
+    # withEffect/afterEffect follower ran on slide enter and the click did nothing.
+    # PowerPoint puts it only on a step whose leader is withEffect/afterEffect (timing.pptx).
+    # Source: myset slides, 2026-12-09 (a white cover + picture meant to vanish on one click).
+    try:
+        t5 = ET.fromstring(xml.encode("utf-8"))
+        pn = "http://schemas.openxmlformats.org/presentationml/2006/main"
+        for seq_ctn in t5.iter(f"{{{pn}}}cTn"):
+            if seq_ctn.get("nodeType") != "mainSeq":
+                continue
+            kids = seq_ctn.find(f"{{{pn}}}childTnLst")
+            for par in (kids if kids is not None else []):
+                step = par.find(f"{{{pn}}}cTn")
+                if step is None:
+                    continue
+                st = step.find(f"{{{pn}}}stCondLst")
+                auto = st is not None and any(c.get("evt") == "onBegin" for c in st.findall(f"{{{pn}}}cond"))
+                leader = next((c.get("nodeType") for c in step.iter(f"{{{pn}}}cTn") if c.get("nodeType")), None)
+                if auto and leader == "clickEffect":
+                    issues.append("click-led animation step carries <p:cond evt=\"onBegin\"> — it fires on slide "
+                                  "enter instead of waiting for the click; emit onBegin only when the leader is "
+                                  "withEffect/afterEffect")
+                    break
+    except ET.ParseError:
+        pass
+
     # 6. <p:bldP> animBg rules (uses the parsed tree for correct nesting):
     #    - Whole-shape / whole-paragraph animations: must have animBg="1"
     #    - Sub-target animations (charRg / pRg): must NOT have animBg="1"; use uiExpand="1"

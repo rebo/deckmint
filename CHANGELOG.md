@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `deckmint`: a click-triggered animation step with more than one effect — a click effect plus a `with_previous()` or `after_previous()` follower — fired on slide enter instead of waiting for the click. `gen_xml_timing` gave every multi-effect step the `<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>` start condition, but that condition is what starts a step automatically: PowerPoint writes it only on a step whose leader is itself `withEffect`/`afterEffect` (as in `timing.pptx`). In a slideshow the whole step ran as the slide opened — a white cover and a picture meant to vanish together on one click were already gone, with no animation. It is now emitted for auto steps only; a click-led step keeps just `<p:cond delay="indefinite"/>`. The test `after_previous_chains_share_grpid_and_one_outer_par` asserted the wrong behaviour and now asserts the condition is absent; `click_with_previous_step_waits_for_the_click` is a new regression test, and `scripts/check_pptx.py` gains a check (5c in `check_animation_xml`) for a click-led step carrying `onBegin`.
+
 ## [0.1.9] - 2026-10-24
 
 ### Fixed

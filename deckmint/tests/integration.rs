@@ -1683,9 +1683,9 @@ fn after_previous_chains_share_grpid_and_one_outer_par() {
     // First effect is clickEffect, subsequent are afterEffect
     assert!(xml.contains(r#"nodeType="clickEffect""#), "leader is clickEffect");
     assert!(xml.contains(r#"nodeType="afterEffect""#), "chained items are afterEffect");
-    // Multi-effect chain emits the onBegin tn cond pointing at mainSeq
-    assert!(xml.contains(r#"<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>"#),
-            "multi-effect step needs onBegin cond");
+    // The leader is a click, so the step waits for it: no onBegin cond (that would fire it on slide enter)
+    assert!(!xml.contains(r#"<p:tn val="2"/>"#),
+            "a click-led step must not carry the onBegin cond that auto-fires it");
     // bldList should have 3 bldP, all grpId=0
     assert!(xml.contains(r#"<p:bldP spid="2" grpId="0" animBg="1"/>"#));
     assert!(xml.contains(r#"<p:bldP spid="3" grpId="0" animBg="1"/>"#));
@@ -1715,6 +1715,24 @@ fn with_previous_chains_into_step_as_with_effect() {
     assert!(!xml.contains(r#"grpId="1""#));
     assert!(xml.contains(r#"nodeType="withEffect""#),
             "WithPrevious chained items are withEffect");
+}
+
+#[test]
+fn click_with_previous_step_waits_for_the_click() {
+    // Regression: a click effect plus a with-previous effect on the same click (cover a picture and a
+    // shape at once) used to get the onBegin cond, so both ran on slide enter and the click did nothing.
+    let mut pres = Presentation::new();
+    let slide = pres.add_slide();
+    slide.add_text("cover", TextOptionsBuilder::new().x(1.0).y(1.0).w(4.0).h(0.5)
+        .animation(AnimationEffect::disappear()).build());
+    slide.add_text("also", TextOptionsBuilder::new().x(1.0).y(2.0).w(4.0).h(0.5)
+        .animation(AnimationEffect::disappear().with_previous()).build());
+    let bytes = pres.write().expect("write failed");
+    let mut zip = open_zip(&bytes);
+    let xml = read_entry(&mut zip, "ppt/slides/slide1.xml");
+    assert!(xml.contains(r#"nodeType="clickEffect""#) && xml.contains(r#"nodeType="withEffect""#));
+    assert!(!xml.contains(r#"<p:tn val="2"/>"#), "the step must wait for its click");
+    assert!(xml.contains(r#"<p:cond delay="indefinite"/></p:stCondLst>"#), "click step: indefinite cond only");
 }
 
 #[test]
